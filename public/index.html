@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QalaMu — Asisten Koreksi Tulisan Bahasa Arab Berbasis AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Jost:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            sand: '#F2ECE1',
+            tealbrand: {
+              50: '#EAF7F4',
+              100: '#D0EFE8',
+              500: '#1E9B87',
+              600: '#178270',
+              700: '#12695B',
+              800: '#0E5247',
+            },
+            amberbrand: {
+              100: '#FEF3DC',
+              400: '#F7C25E',
+              500: '#F2B138',
+              600: '#D9941E',
+            },
+            navy: '#1B2234',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Jost', 'system-ui', 'sans-serif'],
+            display: ['Jost', 'Inter', 'sans-serif'],
+            arabic: ['Amiri', 'serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 35px -15px rgba(27, 34, 52, 0.09)',
+            card: '0 4px 20px -6px rgba(27, 34, 52, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-cream text-navy font-sans antialiased selection:bg-tealbrand-100 selection:text-tealbrand-800">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-2xl text-sm font-medium text-white bg-navy shadow-xl opacity-0 translate-y-4 pointer-events-none transition-all duration-300 max-w-xs"></div>
+
+  <!-- Auth / Mulai Belajar Modal -->
+  <div id="auth_modal" onclick="if(event.target===this)closeAuthModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#EAE3D5] relative">
+      <button type="button" onclick="closeAuthModal()" aria-label="Tutup modal" class="absolute top-4 right-4 w-9 h-9 rounded-full hover:bg-cream text-slate-400 hover:text-navy flex items-center justify-center transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-3">
+        Mulai Bersama QalaMu
+      </div>
+      <h3 class="font-display text-2xl font-bold text-navy">Ahlan Wasahlan!</h3>
+      <p class="text-xs text-slate-500 mt-1">Masuk atau buat akun untuk menyimpan riwayat koreksi dan laporan belajarmu.</p>
+      <form onsubmit="submitAuthModal(event)" class="mt-5 space-y-3.5">
+        <div>
+          <label for="m_email" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+          <input id="m_email" type="email" required placeholder="nama@email.com"
+            class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+        </div>
+        <div>
+          <label for="m_pass" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
+          <input id="m_pass" type="password" required minlength="8" placeholder="Minimal 8 karakter"
+            class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+        </div>
+        <button type="submit" class="w-full h-11 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-sm font-semibold shadow-md shadow-tealbrand-500/20 transition">
+          Masuk ke Aplikasi QalaMu
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Video Preview Modal -->
+  <div id="video_modal" onclick="if(event.target===this)closeVideoModal()" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-navy/90 backdrop-blur-sm p-5">
+    <button type="button" onclick="closeVideoModal()" aria-label="Tutup video" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div id="video_frame" class="w-full max-w-3xl rounded-2xl overflow-hidden bg-black shadow-2xl"></div>
+    <p id="video_caption" class="text-white text-sm font-medium mt-3 text-center max-w-3xl"></p>
+  </div>
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-[#EAE3D5]/80">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#beranda" class="flex items-center gap-2.5 group">
+        <span class="w-9 h-9 rounded-xl bg-tealbrand-50 border border-tealbrand-100 flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 100 110" fill="none" stroke="#1E9B87" stroke-width="7" stroke-linecap="round">
+            <rect x="10" y="8" width="80" height="80" rx="40"/>
+            <rect x="24" y="22" width="52" height="52" rx="26" stroke="#F2B138"/>
+            <path d="M60 66l22 28"/>
+          </svg>
+        </span>
+        <span class="font-display text-xl font-bold text-tealbrand-700 tracking-tight">QalaMu</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+        <a href="#beranda" class="hover:text-tealbrand-600 transition">Beranda</a>
+        <a href="#simulasi" class="hover:text-tealbrand-600 transition">Simulasi AI</a>
+        <a href="#fitur" class="hover:text-tealbrand-600 transition">Fitur</a>
+        <a href="#video" class="hover:text-tealbrand-600 transition">Kelas Video</a>
+        <a href="#faq" class="hover:text-tealbrand-600 transition">FAQ</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="window.location.href='/app.html'" class="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-tealbrand-500/25 transition">
+          Mulai Gratis
+        </button>
+        <button type="button" onclick="toggleMobileMenu()" aria-label="Menu navigasi" class="md:hidden w-9 h-9 rounded-xl bg-white border border-[#EAE3D5] text-navy flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown -->
+    <div id="mobile_menu" class="hidden md:hidden bg-white border-b border-[#EAE3D5] px-5 py-4 space-y-2.5 text-sm font-medium text-slate-700">
+      <a href="#beranda" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Beranda</a>
+      <a href="#simulasi" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Simulasi AI</a>
+      <a href="#fitur" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Fitur</a>
+      <a href="#video" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Kelas Video</a>
+      <a href="#faq" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">FAQ</a>
+    </div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section id="beranda" class="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-6">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tealbrand-50 border border-tealbrand-100 text-tealbrand-700 text-xs font-semibold mb-5">
+            <span class="w-2 h-2 rounded-full bg-tealbrand-500"></span>
+            Platform Koreksi Tulisan Bahasa Arab Berbasis AI
+          </div>
+          <h1 class="font-display text-3xl sm:text-5xl font-bold text-navy leading-[1.15] tracking-tight">
+            Koreksi Tulisan Bahasa Arab Lebih <span class="text-tealbrand-600">Cepat &amp; Akurat</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 mt-5 leading-relaxed max-w-xl">
+            Cukup foto tulisan tangan Arabmu dari kamera atau galeri. QalaMu membaca harakat, memeriksa kaidah imla', nahwu, dan sharaf, lalu menampilkan perbaikan lengkap beserta penjelasannya.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3.5 mt-7">
+            <a href="#simulasi" class="px-6 py-3 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-sm font-bold shadow-md shadow-amberbrand-400/25 transition">
+              Coba Simulasi Koreksi
+            </a>
+            <button type="button" onclick="window.location.href='/app.html'" class="px-6 py-3 rounded-xl bg-white hover:bg-sand/60 border border-[#DFD8C8] text-navy text-sm font-semibold transition">
+              Masuk ke Aplikasi →
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-4 mt-9 pt-7 border-t border-[#EAE3D5] max-w-md">
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-navy">4 Aspek</p>
+              <p class="text-xs text-slate-500 mt-0.5">Harakat, Imla', Nahwu, Sharaf</p>
+            </div>
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-tealbrand-600">&lt; 5 dtk</p>
+              <p class="text-xs text-slate-500 mt-0.5">Analisis Foto Instan</p>
+            </div>
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-navy">100%</p>
+              <p class="text-xs text-slate-500 mt-0.5">Gratis untuk Belajar</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Visual -->
+        <div class="lg:col-span-6 relative">
+          <div class="relative rounded-3xl overflow-hidden bg-white p-3 shadow-soft border border-[#EAE3D5]">
+            <img src="/assets/hero-qalamu.jpg" alt="Ilustrasi QalaMu Pena Kaligrafi dan Arsitektur Islami" class="w-full h-auto rounded-2xl object-cover">
+            <!-- Floating Result Pill -->
+            <div class="mt-3 sm:mt-0 sm:absolute sm:bottom-6 sm:left-6 sm:right-6 bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-lg border border-[#EAE3D5] flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-11 h-11 rounded-xl bg-tealbrand-500 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">92</span>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-navy truncate">Hampir Sempurna · 4/5 Kata Tepat</p>
+                  <p class="font-arabic text-base text-tealbrand-700 truncate" dir="rtl">ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ</p>
+                </div>
+              </div>
+              <span class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-[11px] font-semibold shrink-0">Terverifikasi AI</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE SHOWCASE (Terinspirasi layout 2-kolom kartu Taqwa) -->
+  <section id="simulasi" class="py-14 sm:py-20 bg-white/60 border-y border-[#EAE3D5]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Simulasi Interaktif</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Lihat Bagaimana QalaMu Mengoreksi Tulisanmu</h2>
+        </div>
+        <p class="text-sm text-slate-500 max-w-md">
+          Pilih salah satu aspek penilaian di bawah untuk melihat contoh kesalahan tulisan Arab dan saran perbaikannya secara langsung.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Card: Interactive Correction Matrix -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-[#EAE3D5]">
+          <!-- Amber Top Banner -->
+          <div class="rounded-2xl bg-amberbrand-400/90 px-4 py-3 flex items-center justify-between gap-2 mb-5">
+            <span class="text-xs sm:text-sm font-bold text-navy">✨ Mode Pemeriksaan AI Multimodal</span>
+            <span id="sim_badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-navy text-white">Skor 92</span>
+          </div>
+
+          <!-- Selectable Rows -->
+          <div id="aspect_list" class="space-y-2.5">
+            <button type="button" data-aspect="nahwu" onclick="selectAspect('nahwu')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-tealbrand-500 text-white font-semibold text-sm transition">
+              <span>Nahwu (I'rab &amp; Huruf Jar)</span>
+              <span class="text-xs opacity-90">Aktif · Lihat contoh</span>
+            </button>
+            <button type="button" data-aspect="harakat" onclick="selectAspect('harakat')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Harakat &amp; Panjang Pendek (Mad)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+            <button type="button" data-aspect="imla" onclick="selectAspect('imla')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Imla' (Titik Huruf &amp; Ta Marbutah)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+            <button type="button" data-aspect="sharaf" onclick="selectAspect('sharaf')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Sharaf (Perubahan Bentuk Kata)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+          </div>
+
+          <!-- Dynamic Result Box -->
+          <div id="sim_result" class="mt-5 rounded-2xl bg-cream border border-[#EAE3D5] p-4 sm:p-5"></div>
+
+          <!-- Navy Bottom Bar -->
+          <div class="mt-5 rounded-2xl bg-navy text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-slate-200">Ingin koreksi foto tulisanmu sendiri?</span>
+            <button type="button" onclick="window.location.href='/app.html'" class="text-xs font-bold text-amberbrand-400 hover:underline">Buka Pemindai Kamera →</button>
+          </div>
+        </div>
+
+        <!-- Right Column: Daily Reminder + Quick Info Cards -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5] text-center">
+            <span class="inline-block px-3.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-4">Pengingat Harian QalaMu</span>
+            <div id="rem_arabic" class="font-arabic text-2xl sm:text-3xl text-navy leading-loose" dir="rtl"></div>
+            <p id="rem_latin" class="text-xs font-semibold text-tealbrand-700 mt-3"></p>
+            <p id="rem_tr" class="text-xs text-slate-500 mt-2 leading-relaxed"></p>
+            <button type="button" onclick="cycleReminder()" class="mt-5 w-full py-3 rounded-xl bg-navy hover:bg-slate-800 text-white text-xs font-semibold transition">
+              Ganti Kutipan Harian ↻
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 shadow-card border border-[#EAE3D5] space-y-3">
+            <div class="flex items-center justify-between text-xs pb-2.5 border-b border-[#F0EAE0]">
+              <span class="font-semibold text-tealbrand-700">Rutinitas Belajar</span>
+              <span class="text-slate-400">Rekomendasi</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-medium text-navy">Latihan Menulis &amp; Pindai</span>
+              <span class="font-bold text-tealbrand-600">15 Menit / Hari</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-medium text-navy">Review Riwayat &amp; Skor</span>
+              <span class="font-bold text-navy">Setiap Pekan</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALTERNATING FEATURE BLOCKS (Terinspirasi layout kanan di referensi) -->
+  <section id="fitur" class="py-16 sm:py-24">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 space-y-16 sm:space-y-20">
+      <!-- Feature 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-6 order-2 lg:order-1">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5]">
+            <div class="grid grid-cols-3 gap-3">
+              <div class="rounded-2xl bg-tealbrand-50 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-tealbrand-500 text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">1. Pindai</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Kamera / Galeri</p>
+              </div>
+              <div class="rounded-2xl bg-amberbrand-100/70 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-amberbrand-500 text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">2. Analisis</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">OCR Harakat AI</p>
+              </div>
+              <div class="rounded-2xl bg-sand/70 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-navy text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">3. Perbaiki</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Skor &amp; Saran</p>
+              </div>
+            </div>
+            <div class="mt-4 rounded-2xl bg-cream p-4 border border-[#EAE3D5] flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600">Didukung model multimodal terbaru</span>
+              <span class="font-bold text-tealbrand-700">Gemini 2.5 Flash</span>
+            </div>
+          </div>
+        </div>
+        <div class="lg:col-span-6 order-1 lg:order-2">
+          <span class="inline-block px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-3">Dirancang untuk Pelajar &amp; Pengajar</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy leading-snug">
+            Deteksi Harakat &amp; Tata Bahasa dalam Satu Kali Foto
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
+            Tidak perlu mengetik ulang di keyboard Arab. Ambil foto catatan di buku tulismu atau unggah banyak foto sekaligus lewat galeri—QalaMu otomatis menandai bagian yang perlu diperbaiki beserta alasannya.
+          </p>
+          <button type="button" onclick="window.location.href='/app.html'" class="mt-5 px-5 py-2.5 rounded-xl bg-tealbrand-50 hover:bg-tealbrand-100 text-tealbrand-700 text-xs font-bold transition">
+            Coba Koreksi Sekarang →
+          </button>
+        </div>
+      </div>
+
+      <!-- Feature 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-6">
+          <span class="inline-block px-3 py-1 rounded-full bg-amberbrand-100 text-amberbrand-600 text-xs font-semibold mb-3">Laporan Peningkatan</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy leading-snug">
+            Pantau Perkembangan Skor di Setiap Kategori
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
+            Setiap hasil koreksi tersimpan rapi di Riwayat dan dirangkum dalam grafik skor rata-rata. Kamu bisa melihat aspek mana yang sudah kuat dan mana yang masih perlu latihan tambahan.
+          </p>
+          <button type="button" onclick="window.location.href='/app.html'" class="mt-5 px-5 py-2.5 rounded-xl bg-navy hover:bg-slate-800 text-white text-xs font-bold transition">
+            Lihat Dashboard Profil →
+          </button>
+        </div>
+        <div class="lg:col-span-6">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5]">
+            <div class="flex items-center justify-between mb-5">
+              <div>
+                <p class="text-xs text-slate-500">Rata-rata Skor Mingguan</p>
+                <p class="font-display text-2xl font-bold text-navy">86.5 <span class="text-xs font-semibold text-tealbrand-600">+8% pekan ini</span></p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold">Sangat Baik</span>
+            </div>
+            <div class="space-y-3.5">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Sharaf</span><span class="text-tealbrand-700">91%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[91%] rounded-full bg-tealbrand-500"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Harakat</span><span class="text-tealbrand-700">88%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[88%] rounded-full bg-tealbrand-500"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Nahwu</span><span class="text-amberbrand-600">85%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[85%] rounded-full bg-amberbrand-400"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Imla'</span><span class="text-navy">82%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[82%] rounded-full bg-navy"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KELAS VIDEO SECTION (3-Column Grid seperti "See what's new") -->
+  <section id="video" class="py-16 sm:py-20 bg-white/70 border-y border-[#EAE3D5]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Kelas Video QalaMu</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Materi Pembelajaran Terkurasi</h2>
+        </div>
+        <button type="button" onclick="window.location.href='/app.html'" class="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs font-semibold transition">
+          Lihat Semua Video
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <article onclick="openVideoModal('dQw4w9WgXcQ', 'Dasar Harakat & Panjang Pendek (Mad) dalam Tulisan Arab')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-tealbrand-700 to-navy flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-white/90" dir="rtl">الْحَرَكَاتُ وَالْمَدُّ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-tealbrand-600">Tingkat Pemula</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Dasar Harakat &amp; Panjang Pendek (Mad)</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Pahami peletakan fathah, kasrah, dhammah, dan sukun agar tulisan mudah dibaca.</p>
+          </div>
+        </article>
+
+        <article onclick="openVideoModal('aqz-KE-bpKQ', 'Membedakan Hamzah Washal dan Hamzah Qatha\'')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-navy to-tealbrand-800 flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-amberbrand-400" dir="rtl">هَمْزَةُ الْوَصْلِ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-amberbrand-600">Kaidah Imla'</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Hamzah Washal vs Hamzah Qatha'</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Trik praktis membedakan penulisan hamzah di awal kata benda dan kata kerja.</p>
+          </div>
+        </article>
+
+        <article onclick="openVideoModal('M7lc1UVf-VE', 'Latihan Imla\' Kalimat Sehari-hari & Nahwu Dasar')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-tealbrand-600 to-tealbrand-800 flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-white/95" dir="rtl">الْإِمْلَاءُ الْيَوْمِيُّ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-tealbrand-600">Praktik Langsung</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Latihan Imla' Kalimat Sehari-hari</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Latihan dikte kalimat pendek dan pengecekan harakat akhir sesuai kaidah nahwu.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ ACCORDION -->
+  <section id="faq" class="py-16 sm:py-20">
+    <div class="max-w-3xl mx-auto px-5 sm:px-8">
+      <div class="text-center mb-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Pertanyaan Umum</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Yang Sering Ditanyakan tentang QalaMu</h2>
+      </div>
+      <div id="faq_list" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA BANNER -->
+  <section class="pb-16 sm:pb-24 px-5 sm:px-8">
+    <div class="max-w-5xl mx-auto rounded-3xl bg-navy text-white p-8 sm:p-12 shadow-soft relative overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-tealbrand-500/20"></div>
+      <div class="absolute right-16 -bottom-16 w-40 h-40 rounded-full bg-amberbrand-400/15"></div>
+      <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div class="max-w-xl">
+          <h2 class="font-display text-2xl sm:text-3xl font-bold leading-snug">
+            Mulai tingkatkan kualitas tulisan Bahasa Arabmu hari ini.
+          </h2>
+          <p class="text-sm text-slate-300 mt-2.5 leading-relaxed">
+            Daftar gratis dalam hitungan detik, unggah foto tulisan tanganmu, dan dapatkan evaluasi lengkap dari QalaMu.
+          </p>
+        </div>
+        <button type="button" onclick="window.location.href='/app.html'" class="px-7 py-3.5 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-sm font-bold shadow-lg shrink-0 transition">
+          Mulai Belajar Gratis
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-[#EAE3D5] py-12">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+      <div class="col-span-2 md:col-span-1">
+        <div class="font-display text-xl font-bold text-tealbrand-700">QalaMu</div>
+        <p class="text-xs text-slate-500 mt-2.5 leading-relaxed">
+          Asisten koreksi tulisan tangan Bahasa Arab berbasis AI untuk membantu pelajar, santri, dan mahasiswa belajar lebih percaya diri.
+        </p>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Navigasi</h4>
+        <ul class="space-y-2 text-xs text-slate-500">
+          <li><a href="#beranda" class="hover:text-tealbrand-600">Beranda</a></li>
+          <li><a href="#simulasi" class="hover:text-tealbrand-600">Simulasi AI</a></li>
+          <li><a href="#fitur" class="hover:text-tealbrand-600">Fitur Utama</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Pembelajaran</h4>
+        <ul class="space-y-2 text-xs text-slate-500">
+          <li><a href="#video" class="hover:text-tealbrand-600">Kelas Video</a></li>
+          <li><a href="#simulasi" class="hover:text-tealbrand-600">Pengingat Harian</a></li>
+          <li><a href="#faq" class="hover:text-tealbrand-600">Panduan &amp; FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Akses Cepat</h4>
+        <button type="button" onclick="window.location.href='/app.html'" class="text-xs font-semibold text-tealbrand-600 hover:underline">Masuk / Daftar Akun →</button>
+        <p class="text-[11px] text-slate-400 mt-4">© 2026 QalaMu. Dibuat dengan Tailwind CSS.</p>
+      </div>
+    </div>
+  </footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const aspects = {
+  nahwu: {
+    score: 'Skor 92',
+    wrong: 'الْمَدْرَسَةُ',
+    correct: 'الْمَدْرَسَةِ',
+    sentence: 'ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ صَبَاحًا',
+    category: 'Nahwu (Jar-Majrur)',
+    explanation: 'Kata setelah huruf jar "إِلَى" wajib berharakat kasrah (majrur), bukan dhammah.'
+  },
+  harakat: {
+    score: 'Skor 88',
+    wrong: 'كِتَبٌ',
+    correct: 'كِتَابٌ',
+    sentence: 'هٰذَا كِتَابٌ مُفِيدٌ لِلطُّلَّابِ',
+    category: 'Harakat & Mad',
+    explanation: 'Huruf ta (ت) pada kata "كِتَابٌ" diikuti alif mad sehingga dibaca panjang dua harakat.'
+  },
+  imla: {
+    score: 'Skor 84',
+    wrong: 'الرساله',
+    correct: 'الرِّسَالَةُ',
+    sentence: 'كَتَبَ أَحْمَدُ الرِّسَالَةَ بِالْقَلَمِ',
+    category: 'Imla\' (Ta Marbutah)',
+    explanation: 'Akhiran kata benda muannats memakai ta marbutah (ة) dengan dua titik di atas, bukan ha (ه).'
+  },
+  sharaf: {
+    score: 'Skor 90',
+    wrong: 'يَكْتُبُونَ الطَّالِبُ',
+    correct: 'يَكْتُبُ الطَّالِبُ',
+    sentence: 'يَكْتُبُ الطَّالِبُ الدَّرْسَ فِي الدَّفْتَرِ',
+    category: 'Sharaf (Kesesuaian Fi\'il)',
+    explanation: 'Jika fi\'il berada di depan fa\'il tunggal, gunakan bentuk mufrad "يَكْتُبُ" tanpa wawu jama\'.'
+  }
+};
+
+const reminders = [
+  {
+    arabic: 'مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ',
+    latin: 'Man salaka thariqan yaltamisu fihi ilman sahhalallahu lahu thariqan ilal jannah',
+    translation: '"Barang siapa menempuh jalan untuk mencari ilmu, maka Allah akan mudahkan baginya jalan menuju surga."'
+  },
+  {
+    arabic: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
+    latin: 'Khairukum man ta’allamal Qur’ana wa ‘allamahu',
+    translation: '"Sebaik-baik kalian adalah orang yang belajar Al-Qur’an dan mengajarkannya."'
+  },
+  {
+    arabic: 'قَيِّدُوا الْعِلْمَ بِالْكِتَابِ',
+    latin: 'Qayyidul ‘ilma bil kitab',
+    translation: '"Ikatlah ilmu itu dengan menuliskannya."'
+  }
+];
+
+const faqs = [
+  { q: 'Bagaimana cara kerja koreksi tulisan di QalaMu?', a: 'Cukup foto tulisan tangan Bahasa Arab dari buku atau kertas menggunakan kamera/galeri. QalaMu memproses gambar dengan AI multimodal untuk membaca huruf dan harakat, lalu menampilkan skor serta detail perbaikannya.' },
+  { q: 'Kesalahan apa saja yang bisa dideteksi?', a: 'QalaMu memeriksa 4 aspek utama: ketepatan harakat & mad, kaidah penulisan imla\' (titik huruf, hamzah, ta marbutah), tata bahasa nahwu (i\'rab), dan bentuk kata sharaf.' },
+  { q: 'Apa perbedaan akun Pengguna dan Admin?', a: 'Akun Pengguna berfokus pada koreksi tulisan, riwayat, laporan peningkatan, dan menonton Kelas Video. Akun Admin memiliki akses tambahan untuk mengunggah dan mengelola materi Kelas Video.' },
+  { q: 'Apakah bisa dipakai lewat HP maupun laptop?', a: 'Ya, tampilan QalaMu dibangun dengan Tailwind CSS yang responsif untuk layar ponsel, tablet, maupun desktop.' }
+];
+
+let remIdx = 0;
+let openFaqIdx = 0;
+let toastTimer;
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+  t.classList.add('opacity-100', 'translate-y-0');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    t.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+    t.classList.remove('opacity-100', 'translate-y-0');
+  }, 3000);
+}
+
+function selectAspect(key) {
+  const d = aspects[key];
+  $('sim_badge').textContent = d.score;
+  document.querySelectorAll('.aspect-row').forEach(btn => {
+    const active = btn.dataset.aspect === key;
+    btn.className = active
+      ? 'aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-tealbrand-500 text-white font-semibold text-sm shadow-sm transition'
+      : 'aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition';
+    btn.lastElementChild.textContent = active ? 'Aktif · Lihat contoh' : 'Klik untuk cek';
+    btn.lastElementChild.className = active ? 'text-xs opacity-90' : 'text-xs text-slate-500';
+  });
+  $('sim_result').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700">${d.category}</span>
+      <span class="font-arabic text-base text-slate-500" dir="rtl">${d.sentence}</span>
+    </div>
+    <div class="flex items-center justify-center gap-4 bg-white rounded-xl py-3 px-4 border border-[#EAE3D5] font-arabic text-2xl sm:text-3xl" dir="rtl">
+      <span class="text-red-600 line-through">${d.wrong}</span>
+      <span class="text-slate-400 text-base">←</span>
+      <span class="text-tealbrand-700 font-bold">${d.correct}</span>
+    </div>
+    <p class="text-xs text-slate-600 mt-3 leading-relaxed">${d.explanation}</p>
+  `;
+}
+
+function renderReminder() {
+  const r = reminders[remIdx];
+  $('rem_arabic').textContent = r.arabic;
+  $('rem_latin').textContent = r.latin;
+  $('rem_tr').textContent = r.translation;
+}
+
+function cycleReminder() {
+  remIdx = (remIdx + 1) % reminders.length;
+  renderReminder();
+}
+
+function renderFaqs() {
+  $('faq_list').innerHTML = faqs.map((f, i) => `
+    <div class="bg-white rounded-2xl border border-[#EAE3D5] shadow-card overflow-hidden">
+      <button type="button" onclick="toggleFaq(${i})" class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-display font-semibold text-sm sm:text-base text-navy hover:bg-cream/50 transition">
+        <span>${f.q}</span>
+        <span class="text-tealbrand-600 text-lg leading-none shrink-0">${openFaqIdx === i ? '−' : '+'}</span>
+      </button>
+      ${openFaqIdx === i ? `<div class="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-[#F2ECE1] pt-3">${f.a}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function toggleFaq(i) {
+  openFaqIdx = openFaqIdx === i ? -1 : i;
+  renderFaqs();
+}
+
+function toggleMobileMenu() {
+  $('mobile_menu').classList.toggle('hidden');
+}
+
+function openAuthModal() {
+  $('auth_modal').classList.remove('hidden');
+  $('auth_modal').classList.add('flex');
+}
+
+function closeAuthModal() {
+  $('auth_modal').classList.add('hidden');
+  $('auth_modal').classList.remove('flex');
+}
+
+function submitAuthModal(e) {
+  e.preventDefault();
+  closeAuthModal();
+  showToast('Siap! Di server lokalmu, tombol ini bisa diarahkan langsung ke /index.html.');
+}
+
+function openVideoModal(ytId, title) {
+  $('video_frame').innerHTML = `<iframe class="w-full aspect-video border-0" src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $('video_caption').textContent = title;
+  $('video_modal').classList.remove('hidden');
+  $('video_modal').classList.add('flex');
+}
+
+function closeVideoModal() {
+  $('video_modal').classList.add('hidden');
+  $('video_modal').classList.remove('flex');
+  $('video_frame').innerHTML = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeAuthModal(); closeVideoModal(); }
+});
+
+selectAspect('nahwu');
+renderReminder();
+renderFaqs();
+</script>
+</body>
+</html>
